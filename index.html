@@ -1,0 +1,837 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#0b1020">
+<title>NextGen 96³ V2.8 Training Monitor</title>
+<style>
+  :root {
+    --bg: #0b1020; --panel: #121a2e; --panel2: #0f1629; --border: #233050; --text: #e6eefc; --muted: #8ea0c2;
+    --accent: #4cc9f0; --good: #2ee59d; --warn: #ffb703; --bad: #ff5964;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif; background: var(--bg); color: var(--text); }
+  header { position: sticky; top: 0; z-index: 20; padding: 11px 16px; border-bottom: 1px solid var(--border); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; background: rgba(14,21,40,0.96); backdrop-filter: blur(8px); }
+  .title-wrap { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .title { font-size: 16px; font-weight: 700; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .sync-meta { font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .badge { font-size: 11px; padding: 2px 9px; border-radius: 999px; background: rgba(46,229,157,0.15); color: var(--good); border: 1px solid rgba(46,229,157,0.4); white-space: nowrap; }
+  .badge.idle { background: rgba(255,183,3,0.15); color: var(--warn); border-color: rgba(255,183,3,0.4); }
+  .badge.stale { background: rgba(255,89,100,0.15); color: var(--bad); border-color: rgba(255,89,100,0.45); }
+  .controls { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+  button { background: #1a2542; color: var(--text); border: 1px solid var(--border); padding: 6px 11px; border-radius: 8px; cursor: pointer; font-size: 12px; }
+  button:hover { border-color: var(--accent); }
+  button.active { background: rgba(76,201,240,0.22); border-color: var(--accent); color: #fff; }
+  main { padding: 14px 16px 32px; max-width: 1720px; margin: 0 auto; }
+  .cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 9px; margin-bottom: 13px; }
+  @media (max-width: 1100px) { .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  .card { background: var(--panel); border: 1px solid var(--border); border-radius: 11px; padding: 10px 12px; }
+  .card .k { font-size: 11px; color: var(--muted); margin-bottom: 3px; }
+  .card .v { font-size: 16.5px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.25; }
+  .card .s { font-size: 10.5px; color: var(--muted); margin-top: 3px; word-break: break-word; font-variant-numeric: tabular-nums; }
+  .bar-bg { width: 100%; height: 5px; background: #1d2947; border-radius: 99px; overflow: hidden; margin-top: 6px; }
+  .bar-fg { height: 100%; background: linear-gradient(90deg, #4cc9f0, #2ee59d); transition: width 0.4s; }
+  .grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 13px; margin-bottom: 13px; }
+  @media (max-width: 1020px) { .grid2 { grid-template-columns: 1fr; } }
+  .grid4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+  @media (max-width: 1280px) { .grid4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (max-width: 580px) { .grid4 { grid-template-columns: 1fr; } }
+  .panel { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 12px 13px; margin-bottom: 13px; }
+  .grid2 .panel { margin-bottom: 0; }
+  .panel-hd { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; gap: 8px; flex-wrap: wrap; }
+  .panel-title { font-size: 13.5px; font-weight: 600; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .sub-note { font-size: 11px; color: var(--muted); font-weight: 400; }
+  .legend { display: flex; flex-wrap: wrap; gap: 6px 10px; font-size: 11px; color: var(--muted); }
+  .leg-item { display: inline-flex; align-items: center; gap: 4px; cursor: pointer; user-select: none; padding: 2px 5px; border-radius: 5px; background: rgba(255,255,255,0.03); }
+  .leg-item.off { opacity: 0.30; text-decoration: line-through; }
+  .dot { width: 9px; height: 9px; border-radius: 2px; display: inline-block; flex-shrink: 0; }
+  canvas { width: 100%; height: 280px; display: block; background: #0c1324; border-radius: 8px; }
+  .mini-card { background: var(--panel2); border: 1px solid #1e2a48; border-radius: 9px; padding: 8px 9px; }
+  .mini-hd { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 4px; gap: 4px; }
+  .mini-name { font-size: 12px; font-weight: 600; }
+  .mini-stat { font-size: 10.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .mini-card canvas { height: 155px; }
+  .mat-wrap { overflow-x: auto; }
+  .mat-tbl { width: 100%; border-collapse: collapse; font-family: ui-monospace, Consolas, monospace; font-size: 11.5px; text-align: center; }
+  .mat-tbl th, .mat-tbl td { border: 1px solid #1f2b48; padding: 6px 4px; min-width: 48px; }
+  .mat-tbl th { background: #0f172b; color: #b9c8e6; font-weight: 600; }
+  .mat-tbl td.row-hd { background: #0f172b; color: #dbe6fc; font-weight: 700; text-align: left; padding-left: 8px; white-space: nowrap; }
+  .mat-ctrl { display: flex; align-items: center; gap: 8px; font-size: 11.5px; color: var(--muted); flex-wrap: wrap; }
+  .mat-ctrl input[type=range] { width: 150px; accent-color: var(--accent); }
+  .fam-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; margin-top: 8px; }
+  @media (max-width: 700px) { .fam-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  .fam-box { background: #0c1324; border: 1px solid #1f2b48; border-radius: 7px; padding: 7px 9px; font-size: 11px; }
+  .fam-box .fn { color: var(--muted); margin-bottom: 2px; }
+  .fam-box .fv { font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  pre { margin: 0; max-height: 220px; overflow: auto; background: #090e1c; border: 1px solid var(--border); border-radius: 8px; padding: 10px; font-size: 11px; line-height: 1.42; color: #c7d6f5; font-family: ui-monospace, Consolas, monospace; white-space: pre-wrap; word-break: break-all; }
+  .ckpts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+  .ck { font-size: 10.5px; padding: 3px 7px; background: #18233e; border: 1px solid var(--border); border-radius: 6px; color: #c6d4f0; }
+</style>
+</head>
+<body>
+<header>
+  <div class="title-wrap">
+    <div class="title">
+      <span id="hdr-title"></span>
+      <span id="hdr-badge" class="badge idle">--</span>
+    </div>
+    <div class="sync-meta" id="sync-meta">--</div>
+  </div>
+  <div class="controls">
+    <button id="btn-lang" onclick="toggleLang()">EN</button>
+    <button id="btn-refresh" onclick="pollNow()"></button>
+  </div>
+</header>
+<main>
+  <div class="cards" id="cards"></div>
+
+  <!-- Row 1: Main Train + Val Total Loss (Linear vs Log10) with All-Zero & Persistence Baselines -->
+  <div class="grid2">
+    <div class="panel">
+      <div class="panel-hd">
+        <div class="panel-title" id="t-main-lin"></div>
+        <div class="legend" id="leg-main-lin"></div>
+      </div>
+      <canvas id="cv-main-lin"></canvas>
+    </div>
+    <div class="panel">
+      <div class="panel-hd">
+        <div class="panel-title" id="t-main-log"></div>
+        <div class="legend" id="leg-main-log"></div>
+      </div>
+      <canvas id="cv-main-log"></canvas>
+    </div>
+  </div>
+
+  <!-- Row 2: Dedicated 8-Term Per-Loss Grid with Individual All-Zero & Persistence Baselines -->
+  <div class="panel">
+    <div class="panel-hd">
+      <div class="panel-title">
+        <span id="t-perterm"></span>
+        <span class="sub-note" id="t-perterm-sub"></span>
+      </div>
+      <div class="controls">
+        <button id="btn-pt-lin" class="active" onclick="setPerTermLog(false)"></button>
+        <button id="btn-pt-log" onclick="setPerTermLog(true)"></button>
+      </div>
+    </div>
+    <div class="grid4" id="perterm-grid"></div>
+  </div>
+
+  <!-- Row 3: Combined 7-Term Physics Sub-Losses (Linear vs Log10) -->
+  <div class="grid2">
+    <div class="panel">
+      <div class="panel-hd">
+        <div class="panel-title" id="t-sub-lin"></div>
+        <div class="legend" id="leg-sub-lin"></div>
+      </div>
+      <canvas id="cv-sub-lin"></canvas>
+    </div>
+    <div class="panel">
+      <div class="panel-hd">
+        <div class="panel-title" id="t-sub-log"></div>
+        <div class="legend" id="leg-sub-log"></div>
+      </div>
+      <canvas id="cv-sub-log"></canvas>
+    </div>
+  </div>
+
+  <!-- Row 4: 7x7 Pairwise Gradient Cosine Similarity Matrix + Conflict-Pair Time Series -->
+  <div class="grid2">
+    <div class="panel">
+      <div class="panel-hd">
+        <div class="panel-title" id="t-gmat"></div>
+        <div class="mat-ctrl">
+          <span id="gmat-meta">--</span>
+          <input id="gmat-slider" type="range" min="0" max="0" value="0" oninput="onGmatSlide(this.value)">
+          <button id="btn-gmat-latest" onclick="snapGmatLatest()"></button>
+        </div>
+      </div>
+      <div class="mat-wrap" id="gmat-box"></div>
+    </div>
+    <div class="panel">
+      <div class="panel-hd">
+        <div class="panel-title" id="t-gpair"></div>
+        <div class="legend" id="leg-gpair"></div>
+      </div>
+      <canvas id="cv-gpair"></canvas>
+    </div>
+  </div>
+
+  <!-- Row 5: Step-to-Step Update & Gradient Cosine + Convergence Health (EMA Drift, Clip Rate, Step Size) -->
+  <div class="grid2">
+    <div class="panel">
+      <div class="panel-hd">
+        <div class="panel-title" id="t-updcos"></div>
+        <div class="legend" id="leg-updcos"></div>
+      </div>
+      <canvas id="cv-updcos"></canvas>
+    </div>
+    <div class="panel">
+      <div class="panel-hd">
+        <div class="panel-title" id="t-conv"></div>
+        <div class="legend" id="leg-conv"></div>
+      </div>
+      <canvas id="cv-conv"></canvas>
+    </div>
+  </div>
+
+  <!-- Row 6: K=24 Spectral Band Health + Validation Physical Metrics & Horizon vcos -->
+  <div class="grid2">
+    <div class="panel">
+      <div class="panel-hd">
+        <div class="panel-title" id="t-spec"></div>
+        <div class="legend" id="leg-spec"></div>
+      </div>
+      <canvas id="cv-spec"></canvas>
+    </div>
+    <div class="panel">
+      <div class="panel-hd">
+        <div class="panel-title" id="t-val-phys"></div>
+        <div class="legend" id="leg-val-phys"></div>
+      </div>
+      <canvas id="cv-val-phys"></canvas>
+    </div>
+  </div>
+
+  <!-- Row 7: LR & Grad Norm / Peak |h| + 6-Family Latest Validation Breakdown -->
+  <div class="grid2">
+    <div class="panel">
+      <div class="panel-hd">
+        <div class="panel-title" id="t-diag"></div>
+        <div class="legend" id="leg-diag"></div>
+      </div>
+      <canvas id="cv-diag"></canvas>
+    </div>
+    <div class="panel">
+      <div class="panel-hd">
+        <div class="panel-title" id="t-fam"></div>
+        <span class="sub-note" id="fam-sub">--</span>
+      </div>
+      <div class="fam-grid" id="fam-grid"></div>
+      <div style="margin-top:10px;">
+        <div class="panel-title" style="font-size:12.5px;margin-bottom:5px;" id="t-gshare"></div>
+        <div class="legend" id="leg-gshare"></div>
+        <canvas id="cv-gshare" style="height:150px;margin-top:4px;"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <!-- Row 8: Live Log Tail & Checkpoints -->
+  <div class="panel">
+    <div class="panel-hd">
+      <div class="panel-title" id="t-log"></div>
+      <div id="ckpt-list" class="ckpts"></div>
+    </div>
+    <pre id="log-tail">Loading...</pre>
+  </div>
+</main>
+
+<script>
+const API_URL = "./metrics.json";
+const POLL_MS = 30000;
+const IS_REMOTE = true;
+
+let LANG = "zh";
+let LAST_DATA = null;
+let PER_TERM_LOG = false;
+let GMAT_PIN_LATEST = true;
+let GMAT_INDEX = 0;
+const HIDDEN = {};
+
+const TERM_DEFS = [
+  { key: "tot", zh: "总 Loss (tot)", en: "Total Loss (tot)", color: "#ffffff" },
+  { key: "v",   zh: "速度 v (vel)",  en: "Velocity v",       color: "#4cc9f0" },
+  { key: "p",   zh: "动压 p (p_dyn)",en: "Dyn Press p",      color: "#f72585" },
+  { key: "T",   zh: "温度 T (temp)", en: "Temperature T",    color: "#ffb703" },
+  { key: "Y",   zh: "烟尘 Y (soot)", en: "Soot Y",           color: "#2ee59d" },
+  { key: "d",   zh: "散度 d (div)",  en: "Divergence d",     color: "#c77dff" },
+  { key: "g",   zh: "梯度 g (grad)", en: "Vel Grad g",       color: "#90e0ef" },
+  { key: "q",   zh: "静场 q (quiet)",en: "Quiet q",          color: "#ff9f1c" },
+];
+
+const FAM_NAMES = {
+  f1_multi_fire_expansion: { zh: "F1 多火源热膨胀", en: "F1 Multi-Fire" },
+  f2_pressurized_doorburst: { zh: "F2 增压开门泄压", en: "F2 Doorburst" },
+  f3_moving_obstacle: { zh: "F3 移动障碍推烟", en: "F3 Moving Obs" },
+  f4_late_smoke_rich: { zh: "F4 后期满烟续演", en: "F4 Late Smoke" },
+  f5_force_jet_fan: { zh: "F5 射流风机外力", en: "F5 Jet Fan" },
+  f6_cold_buoyancy_strat: { zh: "F6 冷风热浮力", en: "F6 Cold Buoy" },
+};
+
+const I18N = {
+  zh: {
+    title_v28: "次世代 96³ V2.8 正式训练诊断监控台 (K=24 因果分阶段 · BF16张量核 · 60轮)",
+    title_v27: "次世代 96³ V2.7 正式训练诊断监控台 (60轮)",
+    refresh: "立即刷新", lang_btn: "EN",
+    running: "训练中", stale: "离线快照", waiting: "等待数据", done: "已完成",
+    sync_local: "本地实时轮询 · ", sync_remote: "云端同步: ",
+    ago_sec: "秒前", ago_min: "分钟前", ago_hr: "小时前",
+    c_prog: "当前进度", c_loss: "训练总 Loss (vs 全0基线)", c_val: "验证集 Loss (1步 / 32步)",
+    c_upd: "与上次更新余弦 / 裁剪率", c_lr: "学习率 & 梯度 / 尖峰跳过",
+    c_ema: "RAW-EMA 漂移 & K=24 高频模态", c_speed: "步速 & 本轮剩余", c_gpu: "RTX 5090 实时遥测",
+    main_lin: "训练集 & 验证集总 Loss（普通线性刻度 · 含全0/保持基线）",
+    main_log: "训练集 & 验证集总 Loss（对数刻度 Log10 · 含全0/保持基线）",
+    perterm: "各分项 Loss 独立曲线 & 精确「全 0 预测基线」对照",
+    perterm_sub: "红虚线 = 全0预测基线 (Zero 1st) · 黄点线 = 保持初场基线 (Persist 1st)",
+    btn_lin: "普通刻度", btn_log: "对数 Log10",
+    sub_lin: "训练总 Loss & 7 项物理分项合图（普通线性刻度）",
+    sub_log: "训练总 Loss & 7 项物理分项合图（对数刻度 Log10）",
+    gmat: "7×7 物理损失项梯度余弦相似度矩阵（红=冲突 · 绿=协同）",
+    gmat_latest: "锁定最新",
+    gpair: "关键损失项梯度冲突/协同余弦走势（>0 协同 · <0 冲突）",
+    updcos: "和上一次更新的方向余弦 cos(Δθ_t, Δθ_{t-1}) & 相邻梯度余弦",
+    conv: "收敛稳定性：RAW-EMA 权重漂移(%) · 裁剪触发率(%) · 相对步长",
+    spec: "K=24 频谱模态苏醒监控（k=0..15 低频 vs k=16..23 新增高频）",
+    val_phys: "验证集多地平线速度余弦 (1/16/32/96步) & 物理误差",
+    diag: "分阶段余弦学习率 & 梯度范数 (均值/峰值) / 激活峰值 |h|",
+    fam: "6 大物理家族最新验证得分（对比保持初场基线）",
+    gshare: "7 项物理损失真实梯度贡献占比 (%) 走势",
+    log_title: "实时训练日志 & 权重存档",
+    no_data: "等待训练首组数据写入...",
+    no_gmat: "等待首个 grad_diag 诊断步（第 10 步即出首个 7×7 矩阵）...",
+    s_tr_step: "训练Loss(步)", s_tr_ep: "训练Loss(轮)", s_sub_tot: "总Loss (tot)",
+    s_v1: "验证Loss(1步)", s_v16: "验证Loss(16步)", s_v32: "验证Loss(32步)", s_v96: "验证Loss(96步)",
+    s_zero1: "全0基线(1步)", s_zero32: "全0基线(32步)", s_pers32: "保持初场(32步)",
+    s_cos_upd: "更新方向余弦 cos(Δθ_t,Δθ_{t-1})", s_cos_grad: "梯度方向余弦 cos(g_t,g_{t-1})",
+    s_ema_dist: "RAW-EMA漂移 (%)", s_clip: "裁剪触发率 (%)", s_relstep: "相对步长 ×1e4",
+    s_slo: "低频 ||W[0:16]||", s_shi: "新增高频 ||W[16:23]||", s_shi_pct: "高频/低频均模态比 (%)",
+    col_total: "与总梯度", row_share: "梯度占比%",
+  },
+  en: {
+    title_v28: "NextGen 96^3 V2.8 Formal Training Diagnostics (K=24 Causal | BF16 TensorCore | 60ep)",
+    title_v27: "NextGen 96^3 V2.7 Formal Training Diagnostics (60ep)",
+    refresh: "Refresh", lang_btn: "ZH",
+    running: "RUNNING", stale: "OFFLINE SNAPSHOT", waiting: "WAITING", done: "COMPLETED",
+    sync_local: "Local Live Poll | ", sync_remote: "Last Sync: ",
+    ago_sec: "s ago", ago_min: "m ago", ago_hr: "h ago",
+    c_prog: "Progress", c_loss: "Train Total Loss (vs Zero)", c_val: "Val Loss (1st / 32st)",
+    c_upd: "Prev-Update Cosine / Clip%", c_lr: "LR & Grad / Spike Skips",
+    c_ema: "RAW-EMA Drift & K=24 Hi-Modes", c_speed: "Speed & Epoch ETA", c_gpu: "RTX 5090 Telemetry",
+    main_lin: "Train & Validation Total Loss (Linear | Zero & Persist Baselines)",
+    main_log: "Train & Validation Total Loss (Log10 | Zero & Persist Baselines)",
+    perterm: "Per-Term Loss Curves vs Exact All-Zero Prediction Baselines",
+    perterm_sub: "Red dashed = All-Zero Baseline (1st) | Amber dotted = Persistence Baseline (1st)",
+    btn_lin: "Linear", btn_log: "Log10",
+    sub_lin: "Combined Total & 7-Term Physics Sub-Losses (Linear)",
+    sub_log: "Combined Total & 7-Term Physics Sub-Losses (Log10)",
+    gmat: "7x7 Pairwise Loss Gradient Cosine Matrix (Red=Conflict | Green=Synergy)",
+    gmat_latest: "Pin Latest",
+    gpair: "Key Loss-Pair Gradient Cosine Over Time (>0 Synergy | <0 Conflict)",
+    updcos: "Consecutive Update Cosine cos(dTheta_t, dTheta_{t-1}) & Grad Cosine",
+    conv: "Convergence Health: RAW-EMA Drift (%) | Clip Rate (%) | Rel Step x1e4",
+    spec: "K=24 Spectral Mode Activation (k=0..15 Low vs k=16..23 High Modes)",
+    val_phys: "Validation Multi-Horizon vcos (1/16/32/96st) & Field Errors",
+    diag: "Stage-Cosine LR & Grad Norm (mean/max) / Peak |h|",
+    fam: "6-Family Latest Validation Score (vs Persistence Baseline)",
+    gshare: "7-Term Physics Gradient Contribution Share (%) Over Time",
+    log_title: "Live Log Tail & Checkpoints",
+    no_data: "Waiting for first logged training steps...",
+    no_gmat: "Waiting for first grad_diag step (first 7x7 matrix at step 10)...",
+    s_tr_step: "Train Loss (step)", s_tr_ep: "Train Loss (epoch)", s_sub_tot: "Total Loss (tot)",
+    s_v1: "Val Loss (1st)", s_v16: "Val Loss (16st)", s_v32: "Val Loss (32st)", s_v96: "Val Loss (96st)",
+    s_zero1: "Zero Base (1st)", s_zero32: "Zero Base (32st)", s_pers32: "Persist Base (32st)",
+    s_cos_upd: "Update cos(dTheta_t, dTheta_{t-1})", s_cos_grad: "Grad cos(g_t, g_{t-1})",
+    s_ema_dist: "RAW-EMA Drift (%)", s_clip: "Clip Rate (%)", s_relstep: "Rel Step x1e4",
+    s_slo: "Low ||W[0:16]||", s_shi: "New High ||W[16:23]||", s_shi_pct: "Hi/Lo Per-Mode Ratio (%)",
+    col_total: "vs Total", row_share: "Grad Share%",
+  }
+};
+
+function t(k) { return (I18N[LANG] && I18N[LANG][k]) || k; }
+function toggleLang() { LANG = (LANG === "zh") ? "en" : "zh"; if (LAST_DATA) render(LAST_DATA); }
+function setPerTermLog(v) { PER_TERM_LOG = !!v; if (LAST_DATA) render(LAST_DATA); }
+function onGmatSlide(v) { GMAT_PIN_LATEST = false; GMAT_INDEX = Number(v); if (LAST_DATA) renderGradMatrix(LAST_DATA); }
+function snapGmatLatest() { GMAT_PIN_LATEST = true; if (LAST_DATA) renderGradMatrix(LAST_DATA); }
+function fmt(v, d=4) { return (v === null || v === undefined || !isFinite(v)) ? "--" : Number(v).toFixed(d); }
+function fmtSigned(v, d=3) { if (v === null || v === undefined || !isFinite(v)) return "--"; const n = Number(v); return (n >= 0 ? "+" : "") + n.toFixed(d); }
+function fmtSci(v) { return (v === null || v === undefined || !isFinite(v)) ? "--" : Number(v).toExponential(2); }
+
+function formatAge(tsSec) {
+  if (!tsSec) return "--";
+  const diff = Math.max(0, Math.floor(Date.now() / 1000) - tsSec);
+  if (diff < 90) return `${diff} ${t("ago_sec")}`;
+  if (diff < 5400) return `${Math.floor(diff / 60)} ${t("ago_min")}`;
+  return `${(diff / 3600).toFixed(1)} ${t("ago_hr")}`;
+}
+
+function drawChart(canvasId, legId, seriesList, opts) {
+  const cv = document.getElementById(canvasId);
+  if (!cv) return;
+  const leg = legId ? document.getElementById(legId) : null;
+  const logY = !!opts.logY;
+  const stages = opts.stages || [];
+  const hlines = opts.hlines || [];
+
+  if (leg) {
+    leg.innerHTML = "";
+    for (const s of seriesList) {
+      const key = canvasId + "::" + s.id;
+      const sp = document.createElement("span");
+      sp.className = "leg-item" + (HIDDEN[key] ? " off" : "");
+      sp.innerHTML = `<i class="dot" style="background:${s.color}"></i>${s.label}`;
+      sp.onclick = () => { HIDDEN[key] = !HIDDEN[key]; if (LAST_DATA) render(LAST_DATA); };
+      leg.appendChild(sp);
+    }
+    for (const hl of hlines) {
+      if (hl.y === null || hl.y === undefined || !isFinite(hl.y) || (logY && hl.y <= 0)) continue;
+      const key = canvasId + "::hl::" + hl.id;
+      const sp = document.createElement("span");
+      sp.className = "leg-item" + (HIDDEN[key] ? " off" : "");
+      sp.innerHTML = `<i class="dot" style="background:${hl.color};height:3px;border-radius:0;"></i>${hl.label} (${hl.fmt ? hl.fmt(hl.y) : fmt(hl.y, 3)})`;
+      sp.onclick = () => { HIDDEN[key] = !HIDDEN[key]; if (LAST_DATA) render(LAST_DATA); };
+      leg.appendChild(sp);
+    }
+  }
+
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const W = cv.clientWidth || 360;
+  const H = cv.clientHeight || 240;
+  cv.width = Math.round(W * dpr);
+  cv.height = Math.round(H * dpr);
+  const ctx = cv.getContext("2d");
+  ctx.scale(dpr, dpr);
+  ctx.clearRect(0, 0, W, H);
+
+  const compact = !!opts.compact || W < 360;
+  const pad = { l: compact ? 44 : 56, r: 12, t: compact ? 10 : 16, b: compact ? 22 : 28 };
+  const pw = W - pad.l - pad.r;
+  const ph = H - pad.t - pad.b;
+
+  const active = seriesList.filter(s => !HIDDEN[canvasId + "::" + s.id]);
+  const activeHL = hlines.filter(hl => !HIDDEN[canvasId + "::hl::" + hl.id] && hl.y !== null && hl.y !== undefined && isFinite(hl.y) && (!logY || hl.y > 0));
+
+  let xmin = Infinity, xmax = -Infinity, ymin = Infinity, ymax = -Infinity;
+  for (const s of active) {
+    for (const pt of s.pts) {
+      if (pt.y === null || pt.y === undefined || !isFinite(pt.y)) continue;
+      if (logY && pt.y <= 0) continue;
+      const yv = logY ? Math.log10(pt.y) : pt.y;
+      if (pt.x < xmin) xmin = pt.x;
+      if (pt.x > xmax) xmax = pt.x;
+      if (yv < ymin) ymin = yv;
+      if (yv > ymax) ymax = yv;
+    }
+  }
+  for (const hl of activeHL) {
+    if (hl.noExpand) continue;
+    const yv = logY ? Math.log10(hl.y) : hl.y;
+    if (yv < ymin) ymin = yv;
+    if (yv > ymax) ymax = yv;
+  }
+
+  if (!isFinite(xmin) || !isFinite(ymin)) {
+    ctx.fillStyle = "#8ea0c2";
+    ctx.font = (compact ? "11px" : "12.5px") + " system-ui, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText(opts.emptyText || t("no_data"), W / 2, H / 2);
+    return;
+  }
+
+  if (xmax <= xmin) { xmin = Math.max(0, xmin - 0.5); xmax = xmin + 1.0; }
+  else { xmin = Math.max(0, xmin); xmax = xmax + (xmax - xmin) * 0.03; }
+  if (opts.fixedYMin !== undefined && !logY) ymin = Math.min(ymin, opts.fixedYMin);
+  if (opts.fixedYMax !== undefined && !logY) ymax = Math.max(ymax, opts.fixedYMax);
+  if (ymax <= ymin) { ymin -= 0.5; ymax += 0.5; }
+  else {
+    const dy = (ymax - ymin) * 0.08;
+    ymin -= dy; ymax += dy;
+    if (!logY && opts.floorZero && ymin < 0) ymin = 0;
+  }
+
+  const X = x => pad.l + ((x - xmin) / (xmax - xmin)) * pw;
+  const Y = y => pad.t + (1 - (y - ymin) / (ymax - ymin)) * ph;
+
+  ctx.strokeStyle = "#1c2845";
+  ctx.lineWidth = 1;
+  ctx.font = (compact ? "9.5px" : "11px") + " ui-monospace, Consolas, monospace";
+  ctx.fillStyle = "#8ea0c2";
+  const nY = compact ? 3 : 5;
+  for (let i = 0; i <= nY; i++) {
+    const gy = ymin + (ymax - ymin) * (i / nY);
+    const py = Y(gy);
+    ctx.beginPath(); ctx.moveTo(pad.l, py); ctx.lineTo(W - pad.r, py); ctx.stroke();
+    const raw = logY ? Math.pow(10, gy) : gy;
+    const lbl = (Math.abs(raw) < 0.01 && raw !== 0) ? raw.toExponential(1) : (Math.abs(raw) >= 100 ? raw.toFixed(0) : raw.toPrecision(3));
+    ctx.textAlign = "right";
+    ctx.fillText(lbl, pad.l - 5, py + 3.5);
+  }
+
+  const nX = compact ? 3 : 6;
+  for (let i = 0; i <= nX; i++) {
+    const gx = xmin + (xmax - xmin) * (i / nX);
+    const px = X(gx);
+    ctx.beginPath(); ctx.moveTo(px, pad.t); ctx.lineTo(px, H - pad.b); ctx.stroke();
+    ctx.textAlign = "center";
+    ctx.fillText("Ep" + gx.toFixed(xmax < 5 ? 1 : 0), px, H - (compact ? 6 : 9));
+  }
+
+  // Stage vertical boundaries
+  if (!compact) {
+    ctx.save();
+    ctx.setLineDash([4, 4]);
+    ctx.strokeStyle = "rgba(142,160,194,0.32)";
+    for (const [epB, lblB] of stages) {
+      if (epB - 1 > xmin && epB - 1 < xmax) {
+        const px = X(epB - 1);
+        ctx.beginPath(); ctx.moveTo(px, pad.t); ctx.lineTo(px, H - pad.b); ctx.stroke();
+        ctx.fillStyle = "rgba(142,160,194,0.72)";
+        ctx.font = "9.5px ui-monospace, Consolas, monospace";
+        ctx.textAlign = "left";
+        ctx.fillText(lblB, px + 3, pad.t + 10);
+      }
+    }
+    ctx.restore();
+  }
+
+  // Horizontal reference lines (All-Zero baseline, Persistence baseline, y=0 line)
+  for (const hl of activeHL) {
+    const yv = logY ? Math.log10(hl.y) : hl.y;
+    if (yv < ymin || yv > ymax) continue;
+    const py = Y(yv);
+    ctx.save();
+    ctx.strokeStyle = hl.color;
+    ctx.lineWidth = hl.width || 1.5;
+    ctx.setLineDash(hl.dash || [6, 4]);
+    ctx.beginPath(); ctx.moveTo(pad.l, py); ctx.lineTo(W - pad.r, py); ctx.stroke();
+    if (hl.tag) {
+      ctx.setLineDash([]);
+      ctx.fillStyle = hl.color;
+      ctx.font = (compact ? "9px" : "10px") + " ui-monospace, Consolas, monospace";
+      ctx.textAlign = "right";
+      ctx.fillText(hl.tag, W - pad.r - 3, Math.max(pad.t + 9, py - 3));
+    }
+    ctx.restore();
+  }
+
+  // Plot series
+  for (const s of active) {
+    const pts = s.pts.filter(p => p.y !== null && p.y !== undefined && isFinite(p.y) && (!logY || p.y > 0));
+    if (!pts.length) continue;
+    ctx.save();
+    ctx.strokeStyle = s.color;
+    ctx.fillStyle = s.color;
+    ctx.lineWidth = s.width || 1.8;
+    if (s.dash) ctx.setLineDash(s.dash);
+    ctx.beginPath();
+    pts.forEach((p, idx) => {
+      const px = X(p.x), py = Y(logY ? Math.log10(p.y) : p.y);
+      if (idx === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+    });
+    ctx.stroke();
+    ctx.setLineDash([]);
+    if (s.markers || (!compact && pts.length <= 20)) {
+      for (const p of pts) {
+        const px = X(p.x), py = Y(logY ? Math.log10(p.y) : p.y);
+        ctx.beginPath(); ctx.arc(px, py, s.radius || 2.8, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+    ctx.restore();
+  }
+}
+
+function cosColor(v) {
+  if (v === null || v === undefined || !isFinite(v)) return "#141d34";
+  const c = Math.max(-1, Math.min(1, Number(v)));
+  if (c >= 0) {
+    const a = 0.12 + 0.65 * Math.pow(c, 0.85);
+    return `rgba(46, 229, 157, ${a.toFixed(3)})`;
+  } else {
+    const a = 0.14 + 0.68 * Math.pow(-c, 0.85);
+    return `rgba(255, 89, 100, ${a.toFixed(3)})`;
+  }
+}
+
+function renderGradMatrix(d) {
+  const gds = (d.grad_diag || []).filter(r => Array.isArray(r.cos_matrix) && r.cos_matrix.length > 0);
+  const box = document.getElementById("gmat-box");
+  const meta = document.getElementById("gmat-meta");
+  const sl = document.getElementById("gmat-slider");
+  if (!gds.length) {
+    sl.max = 0; sl.value = 0;
+    meta.textContent = "--";
+    box.innerHTML = `<div style="padding:36px 12px;text-align:center;color:#8ea0c2;font-size:12px;">${t("no_gmat")}</div>`;
+    return;
+  }
+  sl.max = gds.length - 1;
+  if (GMAT_PIN_LATEST || GMAT_INDEX >= gds.length) GMAT_INDEX = gds.length - 1;
+  sl.value = GMAT_INDEX;
+  const rec = gds[GMAT_INDEX];
+  const keys = rec.keys || ["v", "g", "p", "T", "d", "Y", "q"];
+  const mat = rec.cos_matrix;
+  const ctot = rec.cos_with_total || {};
+  const sh = rec.shares_pct || {};
+  meta.textContent = `Ep ${rec.ep ?? "?"} | opt #${rec.global_opt_step ?? "?"} (${GMAT_INDEX + 1}/${gds.length})`;
+
+  let html = `<table class="mat-tbl"><thead><tr><th>cos(g_i, g_j)</th>`;
+  for (const k of keys) html += `<th>${k}</th>`;
+  html += `<th>${t("col_total")}</th></tr></thead><tbody>`;
+  for (let i = 0; i < keys.length; i++) {
+    const ki = keys[i];
+    html += `<tr><td class="row-hd">${ki}</td>`;
+    for (let j = 0; j < keys.length; j++) {
+      const val = (mat[i] && mat[i][j] !== undefined) ? mat[i][j] : 0;
+      const bg = (i === j) ? "rgba(76,201,240,0.18)" : cosColor(val);
+      const txt = (i === j) ? "1.00" : fmtSigned(val, 2);
+      const fw = (i !== j && Math.abs(val) >= 0.20) ? "700" : "400";
+      html += `<td style="background:${bg};font-weight:${fw};color:#f2f6ff;">${txt}</td>`;
+    }
+    const ct = ctot[ki];
+    html += `<td style="background:${cosColor(ct)};font-weight:700;color:#ffffff;">${fmtSigned(ct, 2)}</td></tr>`;
+  }
+  html += `<tr><td class="row-hd">${t("row_share")}</td>`;
+  for (const k of keys) html += `<td style="background:#0f172b;color:#4cc9f0;font-weight:600;">${sh[k] !== undefined ? Number(sh[k]).toFixed(1) + "%" : "--"}</td>`;
+  html += `<td style="background:#0f172b;color:#8ea0c2;">100%</td></tr></tbody></table>`;
+  box.innerHTML = html;
+}
+
+function render(d) {
+  LAST_DATA = d;
+  const st = d.status || {};
+  const isV28 = !!d.is_v28;
+  document.getElementById("hdr-title").textContent = isV28 ? t("title_v28") : t("title_v27");
+  document.getElementById("btn-lang").textContent = t("lang_btn");
+  document.getElementById("btn-refresh").textContent = t("refresh");
+  document.getElementById("btn-gmat-latest").textContent = t("gmat_latest");
+  document.getElementById("btn-pt-lin").textContent = t("btn_lin");
+  document.getElementById("btn-pt-log").textContent = t("btn_log");
+  document.getElementById("btn-pt-lin").className = PER_TERM_LOG ? "" : "active";
+  document.getElementById("btn-pt-log").className = PER_TERM_LOG ? "active" : "";
+
+  const ageSec = d.ts ? Math.max(0, Math.floor(Date.now() / 1000) - d.ts) : 999999;
+  const isStale = IS_REMOTE && (st.state === "running") && (ageSec > 600);
+  const badge = document.getElementById("hdr-badge");
+  if (st.state === "completed") {
+    badge.textContent = t("done"); badge.className = "badge";
+  } else if (isStale) {
+    badge.textContent = t("stale"); badge.className = "badge stale";
+  } else if (st.state === "running") {
+    badge.textContent = t("running"); badge.className = "badge";
+  } else {
+    badge.textContent = t("waiting"); badge.className = "badge idle";
+  }
+  const syncStamp = d.synced_local ? d.synced_local.replace(/\s+[+-]\d{4}$/, "") : new Date((d.ts || Date.now()/1000)*1000).toLocaleTimeString();
+  document.getElementById("sync-meta").textContent = `${IS_REMOTE ? t("sync_remote") : t("sync_local")}${syncStamp} (${formatAge(d.ts)}) | K=${st.modes ?? (isV28 ? 24 : 16)} | ${st.precision || "bf16"}`;
+
+  const ep = st.epoch || 0, maxEp = st.max_epochs || 60;
+  const optCur = st.opt_step_in_epoch || 0, optTot = st.total_opt_steps_in_epoch || 420;
+  const pct = maxEp > 0 ? Math.min(100, (((Math.max(0, ep - 1) + (optTot > 0 ? optCur / optTot : 0)) / maxEp) * 100)) : 0;
+  const rec = st.recent_losses || {};
+  const gpu = d.gpu || {};
+  const eps = d.epochs || [];
+  const lastValEp = [...eps].reverse().find(e => e.ep > 0 && e.val) || [...eps].reverse().find(e => e.val);
+  const lv = lastValEp ? lastValEp.val : null;
+  const zb = d.zero_baseline || null;
+  const pb = d.persist_baseline || null;
+  const zTot1 = zb && zb.h1 ? zb.h1.tot : null;
+  const zTot32 = zb && zb.h32 ? zb.h32.tot : null;
+  const pTot32 = pb && pb.h32 ? pb.h32.tot : null;
+  const ratioZero = (rec.loss_total && zTot1) ? `${(100 * rec.loss_total / zTot1).toFixed(1)}% of Zero` : "--";
+  const emaPct = (st.raw_ema_rel_dist !== null && st.raw_ema_rel_dist !== undefined) ? `${(100 * st.raw_ema_rel_dist).toFixed(2)}%` : "--";
+  const clipPct = (st.clip_rate !== null && st.clip_rate !== undefined) ? `${(100 * st.clip_rate).toFixed(0)}%` : "--";
+
+  const cards = [
+    { k: t("c_prog"), v: `Ep ${ep}/${maxEp} (${pct.toFixed(1)}%)`, s: `Step ${optCur}/${optTot} | ${st.stage_name || "--"}`, bar: pct },
+    { k: t("c_loss"), v: `${fmt(rec.loss_total, 4)}`, s: `${ratioZero} | Zero(1st)=${fmt(zTot1,3)} | v=${fmt(rec.loss_vel,3)} T=${fmt(rec.loss_temp,3)} Y=${fmt(rec.loss_soot,3)}` },
+    { k: t("c_val"), v: lv ? `${fmt(lv.loss_1st,4)} / ${fmt(lv.loss_32st,4)}` : "--", s: lv ? `Ep ${lastValEp.ep}: score=${fmtSigned(lv.val_score,4)} | 1st/32st vc=${fmt(lv.vcos1,3)}/${fmt(lv.vcos32,3)}` : t("waiting") },
+    { k: t("c_upd"), v: `${fmtSigned(st.cos_prev_update, 3)} / ${fmtSigned(st.cos_prev_grad, 3)}`, s: `clip=${clipPct} | dTheta/Theta=${st.rel_step_size ? (st.rel_step_size*1e4).toFixed(2)+'e-4' : '--'}` },
+    { k: t("c_lr"), v: fmtSci(st.lr), s: `gn=${fmt(st.grad_norm,2)} (max ${fmt(st.grad_norm_max,1)}) | |h|=${fmt(st.h_max,1)} | spk=${st.skipped_spike_total ?? 0} nan=${st.skipped_nonfinite_total ?? 0}` },
+    { k: t("c_ema"), v: `EMA ${emaPct} | Hi ${fmt(st.spec_hi_norm, 2)}`, s: `Lo ||W[0:16]||=${fmt(st.spec_lo_norm,2)} | Hi/Lo mode=${fmt(st.spec_hi_per_mode_pct,1)}%` },
+    { k: t("c_speed"), v: st.sec_per_opt ? `${fmt(st.sec_per_opt,2)} s/opt` : "--", s: st.epoch_eta_min ? `ETA: ${fmt(st.epoch_eta_min,1)} min | Peak VRAM ${fmt(st.peak_vram_mib,0)} MiB` : "--" },
+    { k: t("c_gpu"), v: gpu.util_pct !== undefined ? `${fmt(gpu.util_pct,0)}% | ${fmt(gpu.temp_c,0)}°C` : "--", s: gpu.vram_used_mib !== undefined ? `${(gpu.vram_used_mib/1024).toFixed(1)}/${(gpu.vram_total_mib/1024).toFixed(1)} GiB | ${fmt(gpu.power_w,0)}W` : "--" },
+  ];
+  document.getElementById("cards").innerHTML = cards.map(c =>
+    `<div class="card"><div class="k">${c.k}</div><div class="v">${c.v}</div><div class="s">${c.s}</div>` +
+    (c.bar !== undefined ? `<div class="bar-bg"><div class="bar-fg" style="width:${c.bar}%"></div></div>` : "") + `</div>`
+  ).join("");
+
+  // Titles
+  document.getElementById("t-main-lin").textContent = t("main_lin");
+  document.getElementById("t-main-log").textContent = t("main_log");
+  document.getElementById("t-perterm").textContent = t("perterm");
+  document.getElementById("t-perterm-sub").textContent = t("perterm_sub");
+  document.getElementById("t-sub-lin").textContent = t("sub_lin");
+  document.getElementById("t-sub-log").textContent = t("sub_log");
+  document.getElementById("t-gmat").textContent = t("gmat");
+  document.getElementById("t-gpair").textContent = t("gpair");
+  document.getElementById("t-updcos").textContent = t("updcos");
+  document.getElementById("t-conv").textContent = t("conv");
+  document.getElementById("t-spec").textContent = t("spec");
+  document.getElementById("t-val-phys").textContent = t("val_phys");
+  document.getElementById("t-diag").textContent = t("diag");
+  document.getElementById("t-fam").textContent = t("fam");
+  document.getElementById("t-gshare").textContent = t("gshare");
+  document.getElementById("t-log").textContent = t("log_title");
+
+  const steps = d.steps || [];
+  const telem = d.telemetry || [];
+  const gds = d.grad_diag || [];
+
+  // Row 1: Main Train & Val Loss + Zero & Persistence horizontal baselines
+  const mainSeries = [
+    { id: "tr_step", label: t("s_tr_step"), color: "rgba(76,201,240,0.48)", width: 1.3, pts: steps.map(s => ({ x: s.x, y: s.tot })) },
+    { id: "tr_ep",   label: t("s_tr_ep"),   color: "#4cc9f0", width: 2.3, markers: true, pts: eps.filter(e => e.tot !== null && e.tot !== undefined).map(e => ({ x: e.ep, y: e.tot })) },
+    { id: "val_1",   label: t("s_v1"),      color: "#2ee59d", width: 2.1, markers: true, pts: eps.filter(e => e.val).map(e => ({ x: e.ep, y: e.val.loss_1st })) },
+    { id: "val_16",  label: t("s_v16"),     color: "#ffb703", width: 2.1, markers: true, pts: eps.filter(e => e.val).map(e => ({ x: e.ep, y: e.val.loss_16st })) },
+    { id: "val_32",  label: t("s_v32"),     color: "#ff5964", width: 2.3, markers: true, pts: eps.filter(e => e.val).map(e => ({ x: e.ep, y: e.val.loss_32st })) },
+    { id: "val_96",  label: t("s_v96"),     color: "#c77dff", width: 2.3, markers: true, dash: [5,3], pts: eps.filter(e => e.val_long).map(e => ({ x: e.ep, y: e.val_long.loss_96st })) },
+  ];
+  const mainHL = [
+    { id: "z1",  label: t("s_zero1"),  y: zTot1,  color: "#ff4d6d", dash: [7,4], width: 1.6, tag: zTot1 ? `Zero(1st)=${zTot1.toFixed(2)}` : "" },
+    { id: "z32", label: t("s_zero32"), y: zTot32, color: "#ff8fa3", dash: [3,3], width: 1.4, tag: zTot32 ? `Zero(32st)=${zTot32.toFixed(2)}` : "" },
+    { id: "p32", label: t("s_pers32"), y: pTot32, color: "#ffd166", dash: [2,4], width: 1.3, tag: pTot32 ? `Persist(32st)=${pTot32.toFixed(2)}` : "" },
+  ];
+  drawChart("cv-main-lin", "leg-main-lin", mainSeries, { logY: false, floorZero: true, stages: d.stages, hlines: mainHL });
+  drawChart("cv-main-log", "leg-main-log", mainSeries, { logY: true, stages: d.stages, hlines: mainHL });
+
+  // Row 2: Dedicated 8-Term Per-Loss Grid with exact individual All-Zero & Persistence Baselines
+  const ptGrid = document.getElementById("perterm-grid");
+  if (!ptGrid.children.length) {
+    ptGrid.innerHTML = TERM_DEFS.map(td =>
+      `<div class="mini-card"><div class="mini-hd"><span class="mini-name" id="pt-name-${td.key}" style="color:${td.color}"></span><span class="mini-stat" id="pt-stat-${td.key}">--</span></div><canvas id="cv-pt-${td.key}"></canvas></div>`
+    ).join("");
+  }
+  const latestStep = steps.length ? steps[steps.length - 1] : null;
+  for (const td of TERM_DEFS) {
+    const nmEl = document.getElementById(`pt-name-${td.key}`);
+    const stEl = document.getElementById(`pt-stat-${td.key}`);
+    if (nmEl) nmEl.textContent = LANG === "zh" ? td.zh : td.en;
+    const zVal = zb && zb.h1 ? zb.h1[td.key] : null;
+    const pVal = pb && pb.h1 ? pb.h1[td.key] : null;
+    const curVal = latestStep ? latestStep[td.key] : null;
+    const pctZ = (curVal !== null && zVal !== null && zVal > 1e-6) ? ` (${(100 * curVal / zVal).toFixed(0)}% Zero)` : "";
+    if (stEl) stEl.textContent = `${fmt(curVal, 3)} | Z=${fmt(zVal, 3)}${pctZ}`;
+    const hls = [];
+    if (zVal !== null && isFinite(zVal) && (!PER_TERM_LOG || zVal > 0)) {
+      hls.push({ id: "z", label: "Zero", y: zVal, color: "#ff4d6d", dash: [5,3], width: 1.5, tag: `Zero=${zVal.toFixed(3)}` });
+    }
+    if (pVal !== null && isFinite(pVal) && (!PER_TERM_LOG || pVal > 0)) {
+      hls.push({ id: "p", label: "Persist", y: pVal, color: "#ffd166", dash: [2,3], width: 1.2, noExpand: true, tag: `Pers=${pVal.toFixed(3)}` });
+    }
+    drawChart(`cv-pt-${td.key}`, null, [
+      { id: td.key, label: td.key, color: td.color, width: 1.7, pts: steps.map(s => ({ x: s.x, y: s[td.key] })) },
+    ], { logY: PER_TERM_LOG, floorZero: true, compact: true, stages: d.stages, hlines: hls });
+  }
+
+  // Row 3: Combined 7-Term Physics Sub-Losses
+  const subSeries = TERM_DEFS.map(td => ({
+    id: td.key,
+    label: LANG === "zh" ? td.zh : td.en,
+    color: td.color,
+    width: td.key === "tot" ? 2.3 : 1.6,
+    pts: steps.map(s => ({ x: s.x, y: s[td.key] })),
+  }));
+  const subHL = [
+    { id: "ztot", label: t("s_zero1"), y: zTot1, color: "#ff4d6d", dash: [6,4], width: 1.4, tag: zTot1 ? `Zero tot=${zTot1.toFixed(2)}` : "" },
+    { id: "zv",   label: "Zero(v)",    y: zb && zb.h1 ? zb.h1.v : null, color: "#ff8fa3", dash: [3,3], width: 1.2, tag: (zb && zb.h1 && zb.h1.v) ? `Zero v=${zb.h1.v.toFixed(2)}` : "" },
+  ];
+  drawChart("cv-sub-lin", "leg-sub-lin", subSeries, { logY: false, floorZero: true, stages: d.stages, hlines: subHL });
+  drawChart("cv-sub-log", "leg-sub-log", subSeries, { logY: true, stages: d.stages, hlines: subHL });
+
+  // Row 4: 7x7 Pairwise Gradient Cosine Matrix + Key Conflict Pairs Over Time
+  renderGradMatrix(d);
+  const gdsMat = gds.filter(r => Array.isArray(r.cos_matrix) && r.cos_matrix.length >= 6);
+  function getPair(r, a, b) {
+    const ks = r.keys || ["v", "g", "p", "T", "d", "Y", "q"];
+    const ia = ks.indexOf(a), ib = ks.indexOf(b);
+    if (ia < 0 || ib < 0 || !r.cos_matrix[ia]) return null;
+    return r.cos_matrix[ia][ib];
+  }
+  const gpairSeries = [
+    { id: "vp",   label: "cos(v, p)", color: "#f72585", width: 2.0, markers: true, pts: gdsMat.map(r => ({ x: r.x ?? r.ep, y: getPair(r, "v", "p") })) },
+    { id: "vd",   label: "cos(v, d)", color: "#c77dff", width: 2.0, markers: true, pts: gdsMat.map(r => ({ x: r.x ?? r.ep, y: getPair(r, "v", "d") })) },
+    { id: "vT",   label: "cos(v, T)", color: "#ffb703", width: 2.0, markers: true, pts: gdsMat.map(r => ({ x: r.x ?? r.ep, y: getPair(r, "v", "T") })) },
+    { id: "vY",   label: "cos(v, Y)", color: "#2ee59d", width: 2.0, markers: true, pts: gdsMat.map(r => ({ x: r.x ?? r.ep, y: getPair(r, "v", "Y") })) },
+    { id: "TY",   label: "cos(T, Y)", color: "#90e0ef", width: 1.7, markers: true, dash: [4,3], pts: gdsMat.map(r => ({ x: r.x ?? r.ep, y: getPair(r, "T", "Y") })) },
+    { id: "vtot", label: "cos(v, tot)", color: "#ffffff", width: 2.1, markers: true, pts: gdsMat.map(r => ({ x: r.x ?? r.ep, y: (r.cos_with_total || {}).v })) },
+  ];
+  drawChart("cv-gpair", "leg-gpair", gpairSeries, {
+    logY: false, stages: d.stages, emptyText: t("no_gmat"),
+    hlines: [{ id: "zero0", label: "0", y: 0, color: "rgba(255,255,255,0.45)", dash: [4,4], width: 1.2, tag: "0.0" }],
+  });
+
+  // Row 5: Step-to-Step Update & Gradient Cosine + Convergence Health
+  const updSeries = [
+    { id: "cos_u", label: t("s_cos_upd"),  color: "#2ee59d", width: 2.2, pts: telem.map(r => ({ x: r.x, y: r.cos_prev_update })) },
+    { id: "cos_g", label: t("s_cos_grad"), color: "#4cc9f0", width: 1.7, pts: telem.map(r => ({ x: r.x, y: r.cos_prev_grad })) },
+  ];
+  drawChart("cv-updcos", "leg-updcos", updSeries, {
+    logY: false, stages: d.stages,
+    hlines: [{ id: "zero0", label: "0", y: 0, color: "rgba(255,255,255,0.45)", dash: [4,4], width: 1.2, tag: "0.0" }],
+  });
+
+  const convSeries = [
+    { id: "ema_d", label: t("s_ema_dist"), color: "#ff5964", width: 2.2, pts: telem.map(r => ({ x: r.x, y: (r.raw_ema_rel_dist !== null && r.raw_ema_rel_dist !== undefined) ? r.raw_ema_rel_dist * 100 : null })) },
+    { id: "clip",  label: t("s_clip"),     color: "#ffb703", width: 1.8, pts: telem.map(r => ({ x: r.x, y: (r.clip_rate !== null && r.clip_rate !== undefined) ? r.clip_rate * 100 : null })) },
+    { id: "rstep", label: t("s_relstep"),  color: "#4cc9f0", width: 1.8, pts: telem.map(r => ({ x: r.x, y: (r.rel_step_size !== null && r.rel_step_size !== undefined) ? r.rel_step_size * 1e4 : null })) },
+  ];
+  drawChart("cv-conv", "leg-conv", convSeries, { logY: false, floorZero: true, stages: d.stages });
+
+  // Row 6: K=24 Spectral Band Health + Validation Physical Metrics
+  const specSeries = [
+    { id: "slo",    label: t("s_slo"),     color: "#4cc9f0", width: 2.1, pts: telem.map(r => ({ x: r.x, y: r.spec_lo_norm })) },
+    { id: "shi",    label: t("s_shi"),     color: "#f72585", width: 2.2, pts: telem.map(r => ({ x: r.x, y: r.spec_hi_norm })) },
+    { id: "shipct", label: t("s_shi_pct"), color: "#2ee59d", width: 2.0, dash: [5,3], pts: telem.map(r => ({ x: r.x, y: r.spec_hi_per_mode_pct })) },
+  ];
+  drawChart("cv-spec", "leg-spec", specSeries, { logY: false, floorZero: true, stages: d.stages });
+
+  const valPhysSeries = [
+    { id: "vc1",  label: "1st vcos",   color: "#2ee59d", markers: true, width: 2.2, pts: eps.filter(e => e.val).map(e => ({ x: e.ep, y: e.val.vcos1 })) },
+    { id: "vc16", label: "16st vcos",  color: "#4cc9f0", markers: true, width: 2.0, pts: eps.filter(e => e.val).map(e => ({ x: e.ep, y: e.val.vcos16 })) },
+    { id: "vc32", label: "32st vcos",  color: "#f72585", markers: true, width: 2.3, pts: eps.filter(e => e.val).map(e => ({ x: e.ep, y: e.val.vcos32 })) },
+    { id: "rxy",  label: "32st r_xy",  color: "#ffb703", markers: true, dash: [4,3], pts: eps.filter(e => e.val).map(e => ({ x: e.ep, y: e.val.rxy32 })) },
+    { id: "vc96", label: "96st vcos",  color: "#c77dff", markers: true, width: 2.2, pts: eps.filter(e => e.val_long).map(e => ({ x: e.ep, y: e.val_long.vcos96 })) },
+    { id: "Y32",  label: "32st Y_rel", color: "#80ffdb", markers: true, dash: [2,3], pts: eps.filter(e => e.val).map(e => ({ x: e.ep, y: e.val.Y32 })) },
+  ];
+  drawChart("cv-val-phys", "leg-val-phys", valPhysSeries, { logY: false, stages: d.stages });
+
+  // Row 7 Left: LR & Grad Norm / Peak |h|
+  const diagSeries = [
+    { id: "lr",     label: "LR x1000",     color: "#2ee59d", width: 2.2, pts: steps.map(s => ({ x: s.x, y: s.lr !== null ? s.lr * 1000 : null })) },
+    { id: "gn",     label: "grad_norm",    color: "#ffb703", width: 1.6, pts: steps.map(s => ({ x: s.x, y: s.gn })) },
+    { id: "gnmax",  label: "gn_win_max",   color: "#ff9f1c", width: 1.3, dash: [3,3], pts: telem.map(r => ({ x: r.x, y: r.grad_norm_max })) },
+    { id: "hmax",   label: "|h|_max / 10", color: "#ff5964", width: 1.6, pts: steps.map(s => ({ x: s.x, y: s.hmax !== null ? s.hmax / 10 : null })) },
+  ];
+  drawChart("cv-diag", "leg-diag", diagSeries, { logY: false, floorZero: true, stages: d.stages });
+
+  // Row 7 Right: 6-Family Validation Breakdown + Gradient Share % Over Time
+  const famGrid = document.getElementById("fam-grid");
+  const famSub = document.getElementById("fam-sub");
+  const pfNow = (lv && lv.per_family_score) ? lv.per_family_score : {};
+  const pfPers = (pb && pb.per_family_score) ? pb.per_family_score : {};
+  famSub.textContent = lastValEp ? `Ep ${lastValEp.ep} | val_score=${fmtSigned(lv ? lv.val_score : null, 4)}` : "--";
+  famGrid.innerHTML = Object.keys(FAM_NAMES).map(fk => {
+    const sc = pfNow[fk], sp = pfPers[fk];
+    const dl = (sc !== null && sc !== undefined && sp !== null && sp !== undefined) ? (sc - sp) : null;
+    const col = (dl === null) ? "#8ea0c2" : (dl > 0 ? "#2ee59d" : "#ff5964");
+    const lbl = LANG === "zh" ? FAM_NAMES[fk].zh : FAM_NAMES[fk].en;
+    return `<div class="fam-box"><div class="fn">${lbl}</div><div class="fv" style="color:${col}">${fmtSigned(sc, 4)}</div><div class="fn">vs Persist: ${fmtSigned(dl, 4)}</div></div>`;
+  }).join("");
+
+  const gshSeries = [
+    { id: "sv", label: "v%", color: "#4cc9f0", width: 2.1, pts: gds.map(r => ({ x: r.x ?? r.ep, y: (r.shares_pct || {}).v })) },
+    { id: "sT", label: "T%", color: "#ffb703", width: 1.8, pts: gds.map(r => ({ x: r.x ?? r.ep, y: (r.shares_pct || {}).T })) },
+    { id: "sp", label: "p%", color: "#f72585", width: 1.8, pts: gds.map(r => ({ x: r.x ?? r.ep, y: (r.shares_pct || {}).p })) },
+    { id: "sY", label: "Y%", color: "#2ee59d", width: 1.8, pts: gds.map(r => ({ x: r.x ?? r.ep, y: (r.shares_pct || {}).Y })) },
+    { id: "sd", label: "d%", color: "#c77dff", width: 1.8, pts: gds.map(r => ({ x: r.x ?? r.ep, y: (r.shares_pct || {}).d })) },
+  ];
+  drawChart("cv-gshare", "leg-gshare", gshSeries, { logY: false, floorZero: true, compact: true, stages: d.stages, emptyText: t("no_gmat") });
+
+  document.getElementById("ckpt-list").innerHTML = (d.ckpts || []).map(c => `<span class="ck">${c.name} (${c.mb} MB)</span>`).join("");
+  document.getElementById("log-tail").textContent = (d.tail || []).join("\n") || t("no_data");
+}
+
+async function pollNow() {
+  try {
+    const r = await fetch(API_URL + "?t=" + Date.now(), { cache: "no-store" });
+    if (r.ok) render(await r.json());
+  } catch (e) {}
+}
+window.addEventListener("resize", () => { if (LAST_DATA) render(LAST_DATA); });
+pollNow();
+setInterval(pollNow, POLL_MS);
+</script>
+</body>
+</html>
